@@ -49,6 +49,26 @@ export const getUserDeposits = query({
   },
 });
 
+// NEW QUERY: Fetch the user's isolated deposit wallet balance
+export const getDepositWalletBalance = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) return { balance: 0, currency: "KES" };
+
+    const user = await ctx.db.get(userId);
+    const wallet = await ctx.db
+      .query("depositWallets")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .first();
+
+    return {
+      balance: wallet?.balance ?? 0,
+      currency: user?.currency ?? "KES",
+    };
+  },
+});
+
 // Helper: Create pending automated M-Pesa deposit
 export const createPendingMpesaDeposit = internalMutation({
   args: {

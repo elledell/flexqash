@@ -9,7 +9,7 @@ export const COUNTRY_FINANCIALS: Record<
     withdrawalFee: number;
   }
 > = {
-  KE: { currency: "KES", l1: 200, l2: 100, l3: 50, minWithdrawal: 400, withdrawalFee: 35 },
+  KE: { currency: "KES", l1: 200, l2: 100, l3: 50, minWithdrawal: 500, withdrawalFee: 35 },
   TZ: { currency: "TZS", l1: 4520, l2: 2036, l3: 1018, minWithdrawal: 13000, withdrawalFee: 2000 },
   UG: { currency: "UGX", l1: 7638, l2: 3055, l3: 1375, minWithdrawal: 18000, withdrawalFee: 2500 },
   RW: { currency: "RWF", l1: 2975, l2: 1664, l3: 604, minWithdrawal: 5500, withdrawalFee: 500 },
@@ -41,9 +41,9 @@ export const WITHDRAWAL_RULES: Record<
 > = {
   KE: {
     currency: "KES",
-    minWithdrawal: 400,
+    minWithdrawal: 500,
     tiers: [
-      { min: 400, max: 4000, fee: 35 },
+      { min: 500, max: 4000, fee: 35 },
       { min: 4000, max: 9999, fee: 70 },
       { min: 10000, max: 100000, fee: 130 },
     ],

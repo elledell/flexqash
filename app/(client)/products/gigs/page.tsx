@@ -16,7 +16,7 @@ const STATIC_GIGS = [
     jobs: ["Vendors", "Brand Promoters", "Ticket Attendants", "Merch Sales"],
     earnUpTo: 5000,
     bidCostKES: 200,
-    date: { day: "TUESDAY", date: "20", month: "OCTOBER", year: "2026" }
+    date: { day: "TUESDAY", date: "20", month: "December", year: "2026" }
   },
   {
     id: "gig-2",
@@ -26,7 +26,7 @@ const STATIC_GIGS = [
     jobs: ["Ticket Attendants", "Vendors", "Brand Promoters", "Medics"],
     earnUpTo: 5000,
     bidCostKES: 150,
-    date: { day: "FRIDAY", date: "09", month: "OCTOBER", year: "2026" }
+    date: { day: "FRIDAY", date: "09", month: "DECEMBER", year: "2026" }
   },
   {
     id: "gig-3",
@@ -36,7 +36,7 @@ const STATIC_GIGS = [
     jobs: ["Ticket Attendants", "Brand Promoters", "Merch Sales", "Food / drink vendors"],
     earnUpTo: 5000,
     bidCostKES: 250,
-    date: { day: "SATURDAY", date: "17", month: "OCTOBER", year: "2026" }
+    date: { day: "SATURDAY", date: "17", month: "DECEMBER", year: "2026" }
   },
   {
     id: "gig-4",
@@ -46,7 +46,7 @@ const STATIC_GIGS = [
     jobs: ["Vendors", "Merch Sales", "Ticket Attendants", "Brand Promoters"],
     earnUpTo: 5000,
     bidCostKES: 100,
-    date: { day: "SATURDAY", date: "24", month: "OCTOBER", year: "2026" }
+    date: { day: "SATURDAY", date: "24", month: "DECEMBER", year: "2026" }
   }
 ];
 

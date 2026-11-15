@@ -19,26 +19,29 @@ export const getStatus = query({
     
     const activeReferrals = downlines.filter((u) => u.membership === "active").length;
 
-    // 2. Count how many times they have already claimed the agent bonus
-    const claimedBonuses = await ctx.db
+    // 2. Check if they have already claimed the agent bonus (one-time check)
+    const claimedBonus = await ctx.db
       .query("earnings")
       .withIndex("by_user_source", (q) => q.eq("userId", userId).eq("source", "agent_bonus"))
-      .collect();
+      .first();
     
-    const claimCount = claimedBonuses.length;
+    const hasClaimed = !!claimedBonus;
 
-    // 3. Calculate current progress toward the NEXT milestone of 30
-    const currentProgress = activeReferrals - (claimCount * BONUS_MILESTONE);
-    const progressPercentage = Math.min((currentProgress / BONUS_MILESTONE) * 100, 100);
-    const canClaim = currentProgress >= BONUS_MILESTONE;
+    // 3. Calculate progress toward the 30-referral goal (capped at 30)
+    const currentProgress = Math.min(activeReferrals, BONUS_MILESTONE);
+    const progressPercentage = (currentProgress / BONUS_MILESTONE) * 100;
+    
+    // Can only claim if they haven't claimed yet AND have reached 30 active referrals
+    const canClaim = !hasClaimed && activeReferrals >= BONUS_MILESTONE;
 
     return {
       activeReferrals,
-      claimed: claimCount,
+      claimed: hasClaimed ? 1 : 0,
       currentProgress,
       target: BONUS_MILESTONE,
       progressPercentage,
       canClaim,
+      hasClaimed,
     };
   },
 });
@@ -52,26 +55,28 @@ export const claimAgentBonus = mutation({
     const user = await ctx.db.get(userId);
     if (!user) throw new ConvexError("Account not found");
 
-    // 1. Re-run calculations strictly on the server to prevent manipulation
+    // 1. Check if already claimed previously
+    const claimedBonus = await ctx.db
+      .query("earnings")
+      .withIndex("by_user_source", (q) => q.eq("userId", userId).eq("source", "agent_bonus"))
+      .first();
+
+    if (claimedBonus) {
+      throw new ConvexError("You have already claimed your one-time agent bonus.");
+    }
+
+    // 2. Verify active referrals count strictly on the server
     const downlines = await ctx.db
       .query("users")
       .withIndex("by_invitedBy", (q) => q.eq("invitedBy", userId))
       .collect();
     const activeReferrals = downlines.filter((u) => u.membership === "active").length;
 
-    const claimedBonuses = await ctx.db
-      .query("earnings")
-      .withIndex("by_user_source", (q) => q.eq("userId", userId).eq("source", "agent_bonus"))
-      .collect();
-    const claimCount = claimedBonuses.length;
-
-    const currentProgress = activeReferrals - (claimCount * BONUS_MILESTONE);
-
-    if (currentProgress < BONUS_MILESTONE) {
-      throw new ConvexError(`You need ${BONUS_MILESTONE - currentProgress} more active users to claim this bonus.`);
+    if (activeReferrals < BONUS_MILESTONE) {
+      throw new ConvexError(`You need ${BONUS_MILESTONE - activeReferrals} more active users to claim this bonus.`);
     }
 
-    // 2. Convert 200 KES into the user's local currency
+    // 3. Convert 200 KES into the user's local currency
     const userCurrency = user.currency || "KES";
     let payoutAmount = BASE_BONUS_KES;
 
@@ -87,7 +92,7 @@ export const claimAgentBonus = mutation({
       }
     }
 
-    // 3. Issue the funds to the earnings ledger
+    // 4. Issue the funds to the earnings ledger (marked as agent_bonus)
     await ctx.db.insert("earnings", {
       userId: user._id,
       amount: payoutAmount,

@@ -1,11 +1,14 @@
 import { v, ConvexError } from "convex/values";
 import { mutation } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
-import { distributeCommissions } from "./affiliate"; // Matches your current commission file
+import { distributeCommissions } from "./affiliate";
 
 export const activateUserWithBalance = mutation({
-  args: { targetUsername: v.string() },
-  handler: async (ctx, { targetUsername }) => {
+  args: { 
+    targetUsername: v.string(),
+    amount: v.number(), // Amount in payer's currency that they want to pay
+  },
+  handler: async (ctx, { targetUsername, amount }) => {
     const payerId = await getAuthUserId(ctx);
     if (!payerId) throw new ConvexError("Not authenticated");
 
@@ -19,7 +22,6 @@ export const activateUserWithBalance = mutation({
       .withIndex("username", (q) => q.eq("username", cleanUsername))
       .first();
 
-    // Fallback for mixed-case usernames from older registrations
     if (!targetUser) {
       const allUsers = await ctx.db.query("users").collect();
       targetUser = allUsers.find((u) => (u.username || "").toLowerCase() === cleanUsername) ?? null;
@@ -35,8 +37,11 @@ export const activateUserWithBalance = mutation({
     if (targetUser._id === payerId) {
       throw new ConvexError("You cannot use this feature to pay for yourself.");
     }
+    if (!amount || amount <= 0) {
+      throw new ConvexError("Please enter a valid amount to pay.");
+    }
 
-    // 3. Determine the Cost & Convert to Payer's Currency
+    // 3. Determine Total Activation Cost & Exchange Rates
     const targetCountry = targetUser.country || "KE";
     const targetPriceDoc = await ctx.db
       .query("membershipPrices")
@@ -51,28 +56,35 @@ export const activateUserWithBalance = mutation({
     const targetCurrency = targetPriceDoc.currency;
     const payerCurrency = payer.currency || "KES";
 
-    let costInPayerCurrency = targetFee;
-
-    // Cross-border conversion logic
-    if (targetCurrency !== payerCurrency) {
-      const allRates = await ctx.db.query("exchangeRates").collect();
-      const rateMap: Record<string, number> = { KES: 1 };
-      
-      for (const r of allRates) {
-        if (r.currency) {
-          rateMap[r.currency.trim().toUpperCase()] = typeof r.rateToKES === 'string' ? parseFloat(r.rateToKES) : r.rateToKES;
-        }
+    // Fetch exchange rates (Base KES = 1)
+    const allRates = await ctx.db.query("exchangeRates").collect();
+    const rateMap: Record<string, number> = { KES: 1 };
+    
+    for (const r of allRates) {
+      if (r.currency) {
+        rateMap[r.currency.trim().toUpperCase()] = typeof r.rateToKES === 'string' ? parseFloat(r.rateToKES) : r.rateToKES;
       }
+    }
 
-      const fromRate = rateMap[targetCurrency.toUpperCase()];
-      const toRate = rateMap[payerCurrency.toUpperCase()];
+    const fromRate = rateMap[targetCurrency.toUpperCase()];
+    const toRate = rateMap[payerCurrency.toUpperCase()];
 
-      if (!fromRate || !toRate) {
-        throw new ConvexError("Exchange rates not configured for this cross-border transaction.");
-      }
+    if (!fromRate || !toRate) {
+      throw new ConvexError("Exchange rates not configured for this cross-border transaction.");
+    }
 
-      const feeInKES = targetCurrency === "KES" ? targetFee : targetFee / fromRate;
-      costInPayerCurrency = Math.round(payerCurrency === "KES" ? feeInKES : feeInKES * toRate);
+    // Convert total fee to KES for normalized tracking
+    const feeInKES = targetCurrency === "KES" ? targetFee : targetFee / fromRate;
+
+    // Calculate how much has already been paid for this user in KES
+    const alreadyPaidKES = targetUser.membershipPaidKES || 0;
+    const remainingKES = Math.max(0, feeInKES - alreadyPaidKES);
+
+    // Convert remaining fee to payer's currency
+    const remainingInPayerCurrency = Math.round(payerCurrency === "KES" ? remainingKES : remainingKES * toRate);
+
+    if (amount > remainingInPayerCurrency) {
+      throw new ConvexError(`Amount exceeds the remaining activation balance. Only ${payerCurrency} ${remainingInPayerCurrency.toLocaleString()} is left to pay.`);
     }
 
     // 4. Calculate Payer's Available Balance
@@ -85,38 +97,51 @@ export const activateUserWithBalance = mutation({
 
     const balance = totalEarnings - withdrawn - pendingWith;
 
-    if (balance < costInPayerCurrency) {
-      throw new ConvexError(`Insufficient balance. You need ${payerCurrency} ${costInPayerCurrency.toLocaleString()} to activate this user.`);
+    if (balance < amount) {
+      throw new ConvexError(`Insufficient balance. You have ${payerCurrency} ${balance.toLocaleString()}, but tried to pay ${payerCurrency} ${amount.toLocaleString()}.`);
     }
 
-    // 5. Deduct Balance (Logged as an approved withdrawal to correctly sync with dashboard logic)
-    // 5. Deduct Balance (Logged as an approved withdrawal to correctly sync with dashboard logic)
-   // 5. Deduct Balance (Logged as an approved withdrawal to correctly sync with dashboard logic)
+    // 5. Deduct Balance (Logged as an approved withdrawal/transfer)
     await ctx.db.insert("withdrawals", {
       userId: payerId,
-      amount: costInPayerCurrency,
+      amount: amount,
       fee: 0,
-      netAmount: costInPayerCurrency,
+      netAmount: amount,
       currency: payerCurrency,
       method: "wallet_transfer",
-      paymentDetails: `Paid activation for client: @${targetUser.username}`,
+      paymentDetails: `Partial activation payment (${payerCurrency} ${amount}) for client: @${targetUser.username}`,
       status: "approved",
       processedAt: Date.now(),
     });
 
-    // 6. Activate Client & Distribute Commissions
+    // 6. Update Target User's Accumulated Paid Amount
+    const amountInKES = payerCurrency === "KES" ? amount : amount / toRate;
+    const newTotalPaidKES = alreadyPaidKES + amountInKES;
+    
+    // Check if fully paid (allowing 1 KES tolerance for rounding)
+    const isFullyPaid = newTotalPaidKES >= feeInKES - 1;
+
     await ctx.db.patch(targetUser._id, {
-      membership: "active",
-      membershipPaidAt: Date.now(),
+      membershipPaidKES: newTotalPaidKES,
+      membership: isFullyPaid ? "active" : targetUser.membership,
+      ...(isFullyPaid ? { membershipPaidAt: Date.now() } : {}),
     });
 
-    await distributeCommissions(ctx, targetUser._id);
+    // If fully paid via partial contributions, trigger network commissions!
+    if (isFullyPaid) {
+      await distributeCommissions(ctx, targetUser._id);
+    }
+
+    const newRemainingKES = Math.max(0, feeInKES - newTotalPaidKES);
+    const remainingAfterPayment = Math.round(payerCurrency === "KES" ? newRemainingKES : newRemainingKES * toRate);
 
     return { 
       success: true, 
       targetUsername: targetUser.username, 
-      cost: costInPayerCurrency, 
-      currency: payerCurrency 
+      amountPaid: amount, 
+      currency: payerCurrency, 
+      isActivated: isFullyPaid,
+      remainingBalance: remainingAfterPayment,
     };
   },
 });

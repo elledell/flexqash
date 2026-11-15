@@ -19,8 +19,8 @@ export default defineSchema({
     role: v.optional(v.union(v.literal("member"), v.literal("admin"))),
     membership: v.optional(v.union(v.literal("none"), v.literal("active"))),
     membershipPaidAt: v.optional(v.number()),
+    membershipPaidKES: v.optional(v.number()),
     isBanned: v.optional(v.boolean()),
-
     referralCode: v.optional(v.string()),
     invitedBy: v.optional(v.id("users")),
   })
@@ -66,8 +66,8 @@ export default defineSchema({
       v.literal("level_2"),
       v.literal("level_3"),
       v.literal("agent_bonus"),
-      v.literal("trivia"),
-      v.literal("deposit") 
+      v.literal("trivia")
+      // "deposit" removed so deposited money doesn't inflate general balance / withdrawable funds
     ),
     fromUserId: v.optional(v.id("users")),
     sourceCountry: v.optional(v.string()), 
@@ -75,6 +75,13 @@ export default defineSchema({
   })
     .index("by_user", ["userId"])
     .index("by_user_source", ["userId", "source"]),
+
+  // NEW TABLE: Dedicated storage for non-withdrawable deposited funds
+  depositWallets: defineTable({
+    userId: v.id("users"),
+    balance: v.number(),
+    currency: v.string(),
+  }).index("by_user", ["userId"]),
 
   withdrawals: defineTable({
     userId: v.id("users"),
@@ -117,7 +124,7 @@ export default defineSchema({
     .index("by_user", ["userId"])
     .index("by_user_source", ["userId", "source"]),
 
-    serviceWithdrawals: defineTable({
+  serviceWithdrawals: defineTable({
     userId: v.id("users"),
     amount: v.number(),
     service: v.string(), // e.g., "chat", "youtube", "hotel_review"
@@ -145,7 +152,7 @@ export default defineSchema({
   })
     .index("by_user", ["userId"])
     .index("by_status", ["status"]),
-    // Tracks event gig applications and bidding fees
+
   gigApplications: defineTable({
     userId: v.id("users"),
     gigId: v.string(), // Links to the static gig ID on the frontend
@@ -156,7 +163,7 @@ export default defineSchema({
     .index("by_user_gig", ["userId", "gigId"])
     .index("by_user", ["userId"]),
 
-    forexMembers: defineTable({
+  forexMembers: defineTable({
     userId: v.id("users"),
     amountPaid: v.number(),
     currency: v.string(),
