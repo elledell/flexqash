@@ -8,8 +8,7 @@ import { useEffect, useState, Suspense } from "react";
 import { api } from "../../convex/_generated/api";
 import "flag-icons/css/flag-icons.min.css"; 
 
-// Renamed from default export to LayoutInner
-function LayoutInner({ children }: { children: React.ReactNode }) {
+function LayoutContent({ children }: { children: React.ReactNode }) {
   const { isLoading, isAuthenticated } = useConvexAuth();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -39,6 +38,7 @@ function LayoutInner({ children }: { children: React.ReactNode }) {
     }
   }, [isLoading, isAuthenticated, isBlocked, pathname, router]);
 
+  // Close mobile menu on route change
   useEffect(() => {
     setIsMobileMenuOpen(false);
   }, [pathname, searchParams]);
@@ -71,6 +71,8 @@ function LayoutInner({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex h-[100dvh] w-full overflow-hidden bg-[#f4f7fb] relative">
+      
+      {/* Mobile Sidebar Overlay */}
       {isMobileMenuOpen && (
         <div 
           className="fixed inset-0 z-40 bg-black/50 md:hidden"
@@ -78,11 +80,13 @@ function LayoutInner({ children }: { children: React.ReactNode }) {
         />
       )}
 
+      {/* Sidebar Navigation */}
       <aside 
         className={`fixed inset-y-0 left-0 z-50 w-64 flex-col border-r border-gray-100 bg-white shadow-sm transition-transform duration-300 md:static md:flex md:translate-x-0 ${
           isMobileMenuOpen ? "flex translate-x-0" : "-translate-x-full"
         }`}
       >
+        {/* Logo Area */}
         <div className="flex h-16 shrink-0 items-center justify-between border-b border-gray-50 px-4">
           <Link href="/dashboard" className="flex items-center gap-2">
             <img src="/logo.png" alt="FlexQash Logo" className="h-8 w-8 object-contain" />
@@ -98,6 +102,7 @@ function LayoutInner({ children }: { children: React.ReactNode }) {
           </button>
         </div>
 
+        {/* User Profile Summary */}
         <div className="mx-4 mt-6 flex shrink-0 items-center gap-3 rounded-2xl bg-gradient-to-r from-[#112a46] to-[#1a3a5e] p-4 text-white shadow-md">
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#1abc9c] text-lg font-bold uppercase shadow-sm">
             {(me?.username || me?.name || "U").charAt(0)}
@@ -119,6 +124,7 @@ function LayoutInner({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
+        {/* Admin Portal Gateway */}
         {me?.role === "admin" && (
           <div className="mx-4 mt-4">
             <Link 
@@ -130,6 +136,7 @@ function LayoutInner({ children }: { children: React.ReactNode }) {
           </div>
         )}
 
+        {/* Navigation Links */}
         <div className="flex-1 overflow-y-auto px-4 py-6 scrollbar-thin scrollbar-thumb-gray-200">
           <div className="mb-2 text-xs font-bold uppercase tracking-widest text-gray-400">Main</div>
           <nav className="space-y-1 mb-8">
@@ -299,6 +306,7 @@ function LayoutInner({ children }: { children: React.ReactNode }) {
             </Link>
           </nav>
 
+          {/* Footer Actions */}
           <div className="mt-8 border-t border-gray-100 pt-6 space-y-2">
             <Link href="/profile" className="flex w-full items-center gap-3 rounded-xl px-4 py-2 text-sm font-bold text-gray-600 hover:bg-gray-50">
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gray-200 shadow-sm text-sm text-gray-700">👤</div>
@@ -318,30 +326,56 @@ function LayoutInner({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      <main className="flex-1 overflow-y-auto">
-        <div className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-gray-100 bg-white px-4 md:hidden">
-          <Link href="/dashboard" className="flex items-center gap-2">
-            <img src="/logo.png" alt="FlexQash Logo" className="h-8 w-8 object-contain" />
-          </Link>
+      {/* Main Content Area */}
+      <main className="flex-1 overflow-y-auto flex flex-col">
+        {/* Restored Top Header Bar with Hamburger on Left, and Moon, Settings, Flag on Right */}
+        <div className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-gray-100 bg-white px-4 sm:px-6 shadow-sm shrink-0">
+          {/* Left: Hamburger Menu Trigger */}
           <button
             onClick={() => setIsMobileMenuOpen(true)}
-            className="rounded-lg p-2 text-gray-600 hover:bg-gray-50"
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-700 shadow-sm hover:bg-gray-50 transition"
+            aria-label="Open Menu"
           >
-            ☰
+            <span className="text-lg font-bold">☰</span>
           </button>
+
+          {/* Right Utilities: Moon, Gear, Country Flag */}
+          <div className="flex items-center gap-3 ml-auto">
+            {/* Moon Theme Toggle Icon */}
+            <button className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-50 border border-gray-100 text-amber-500 shadow-sm hover:bg-gray-100 transition">
+              🌙
+            </button>
+
+            {/* Settings / Gear Icon */}
+            <button className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-50 border border-gray-100 text-sky-600 shadow-sm hover:bg-gray-100 transition">
+              ⚙️
+            </button>
+
+            {/* Country Flag Icon */}
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-50 border border-gray-100 shadow-sm overflow-hidden">
+              {me?.country ? (
+                <span className={`fi fi-${me.country.toLowerCase()} text-lg rounded-sm`} />
+              ) : (
+                <span className="text-sm">🌍</span>
+              )}
+            </div>
+          </div>
         </div>
 
-        {children}
+        {/* Page Content */}
+        <div className="flex-1">
+          {children}
+        </div>
       </main>
     </div>
   );
 }
 
-// NEW: Default Export wrapping the layout in a Suspense boundary
+// Default export with Suspense wrapper required for Next.js build compliance
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
   return (
-    <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-[#f4f7fb] text-[#112a46] font-medium">Loading Layout...</div>}>
-      <LayoutInner>{children}</LayoutInner>
+    <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-[#f4f7fb] text-[#112a46] font-medium">Loading...</div>}>
+      <LayoutContent>{children}</LayoutContent>
     </Suspense>
   );
 }
