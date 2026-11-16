@@ -129,11 +129,11 @@ export default function DashboardPage() {
           <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-white/20 backdrop-blur-sm">
             <Gift className="h-6 w-6 text-white" />
           </div>
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider opacity-90">Agent Bonus</p>
-            <h3 className="mt-0.5 text-xl font-extrabold">{stats.currency} {maskMoney(stats.agentBonus)}</h3>
-            <p className="mt-0.5 text-[9px] uppercase tracking-widest opacity-80">All Time</p>
-          </div>
+         <div>
+  <p className="text-[10px] font-bold uppercase tracking-wider opacity-90">Deposit Balance</p>
+  <h3 className="mt-0.5 text-xl font-extrabold">{stats.currency} {maskMoney(stats.depositBalance)}</h3>
+  <p className="mt-0.5 text-[9px] uppercase tracking-widest opacity-80">Wallet Funds</p>
+</div>
         </div>
       </div>
 

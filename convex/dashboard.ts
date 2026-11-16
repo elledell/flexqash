@@ -58,7 +58,14 @@ export const getStats = query({
       if (price) expense = price.amount;
     }
 
-    // 5. Calculate Referral Stats & 7-Day Chart Data
+    // 5. Fetch Deposit Wallet Balance (Isolated Non-Withdrawable Deposits)
+    const depositWallet = await ctx.db
+      .query("depositWallets")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .first();
+    const depositBalance = depositWallet?.balance ?? 0;
+
+    // 6. Calculate Referral Stats & 7-Day Chart Data
     const downlines = await ctx.db
       .query("users")
       .withIndex("by_invitedBy", (q) => q.eq("invitedBy", userId))
@@ -87,7 +94,7 @@ export const getStats = query({
       });
     }
 
-    // 6. Calculate Isolated Service Balances
+    // 7. Calculate Isolated Service Balances
     const serviceEarningsDocs = await ctx.db
       .query("serviceEarnings")
       .withIndex("by_user", (q) => q.eq("userId", userId))
@@ -123,7 +130,7 @@ export const getStats = query({
       }
     }
 
-    // 7. NEW: Calculate Exact Minimum Withdrawal for this user's currency
+    // 8. Calculate Exact Minimum Withdrawal for this user's currency
     let serviceMinWithdrawal = 5000;
     const userCurrency = user.currency || "KES";
     if (userCurrency !== "KES") {
@@ -139,11 +146,11 @@ export const getStats = query({
       username: user.username ?? user.name ?? "Member",
       currency: userCurrency,
       
-      // Grand Total Earnings (Affiliate + All Services combined for UI)
       totalEarnings: affiliateTotalEarnings + totalServiceEarnings, 
       
       affiliateEarnings,
       agentBonus,
+      depositBalance, // <-- Added deposit wallet balance here
       withdrawn,
       balance, 
       expense,
@@ -154,7 +161,7 @@ export const getStats = query({
         chartData,
       },
       serviceBalances,
-      serviceMinWithdrawal, // <-- Passing the exact number to the frontend
+      serviceMinWithdrawal,
     };
   },
 });

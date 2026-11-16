@@ -1,6 +1,6 @@
 import { v, ConvexError } from "convex/values";
 import { query, mutation } from "./_generated/server";
-import { internal } from "./_generated/api"; // ✅ Correct import
+import { internal } from "./_generated/api";
 import { requireAdmin } from "./access";
 import { COUNTRIES } from "./countries";
 import { distributeCommissions } from "./affiliate"; 
@@ -87,12 +87,22 @@ export const approvePayment = mutation({
 
     // 2. Route based on payment purpose
     if (payment.purpose === "deposit") {
-      await ctx.db.insert("earnings", {
-        userId: payment.userId,
-        amount: payment.amount,
-        currency: payment.currency,
-        source: "deposit",
-      });
+      const existingWallet = await ctx.db
+        .query("depositWallets")
+        .withIndex("by_user", (q) => q.eq("userId", payment.userId))
+        .first();
+
+      if (existingWallet) {
+        await ctx.db.patch(existingWallet._id, {
+          balance: existingWallet.balance + payment.amount,
+        });
+      } else {
+        await ctx.db.insert("depositWallets", {
+          userId: payment.userId,
+          balance: payment.amount,
+          currency: payment.currency,
+        });
+      }
     } else {
       // Activate membership
       await ctx.db.patch(payment.userId, {

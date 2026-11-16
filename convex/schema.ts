@@ -66,8 +66,8 @@ export default defineSchema({
       v.literal("level_2"),
       v.literal("level_3"),
       v.literal("agent_bonus"),
-      v.literal("trivia")
-      // "deposit" removed so deposited money doesn't inflate general balance / withdrawable funds
+      v.literal("trivia"),
+      v.literal("deposit") // Re-added so historical records in DB pass schema validation
     ),
     fromUserId: v.optional(v.id("users")),
     sourceCountry: v.optional(v.string()), 
@@ -76,7 +76,7 @@ export default defineSchema({
     .index("by_user", ["userId"])
     .index("by_user_source", ["userId", "source"]),
 
-  // NEW TABLE: Dedicated storage for non-withdrawable deposited funds
+  // Dedicated storage for non-withdrawable deposited funds
   depositWallets: defineTable({
     userId: v.id("users"),
     balance: v.number(),
@@ -155,8 +155,8 @@ export default defineSchema({
 
   gigApplications: defineTable({
     userId: v.id("users"),
-    gigId: v.string(), // Links to the static gig ID on the frontend
-    bidCost: v.number(), // The fee deducted to apply
+    gigId: v.string(),
+    bidCost: v.number(),
     status: v.union(v.literal("pending"), v.literal("approved"), v.literal("rejected")),
     appliedAt: v.number(),
   })
@@ -181,7 +181,7 @@ export default defineSchema({
   // ------------------------------------------------------------------
   hotelReviews: defineTable({
     userId: v.id("users"),
-    hotelId: v.string(), // Changed to string for static IDs
+    hotelId: v.string(),
     rating: v.number(),
     feedback: v.string(),
     createdAt: v.number(),

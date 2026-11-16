@@ -198,18 +198,28 @@ export const applyMpesaResult = internalMutation({
       resultDesc: a.resultDesc,
     });
 
-    // If it is a wallet deposit, credit balance directly without triggering membership commission trees
+    // If it is a wallet deposit, credit deposit wallet directly without touching earnings
     if (payment.purpose === "deposit") {
-      await ctx.db.insert("earnings", {
-        userId: payment.userId,
-        amount: payment.amount,
-        currency: payment.currency,
-        source: "deposit",
-      });
+      const existingWallet = await ctx.db
+        .query("depositWallets")
+        .withIndex("by_user", (q) => q.eq("userId", payment.userId))
+        .first();
+
+      if (existingWallet) {
+        await ctx.db.patch(existingWallet._id, {
+          balance: existingWallet.balance + payment.amount,
+        });
+      } else {
+        await ctx.db.insert("depositWallets", {
+          userId: payment.userId,
+          balance: payment.amount,
+          currency: payment.currency,
+        });
+      }
       return;
     }
 
-    // Default Membership flow: activate account and distribute upline commissions
+    // Default Membership flow: activate account and distribute upline commissions (membership fee counts as expense, not balance)
     await ctx.db.patch(payment.userId, {
       membership: "active",
       membershipPaidAt: Date.now(),
