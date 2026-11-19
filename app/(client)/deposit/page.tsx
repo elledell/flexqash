@@ -13,6 +13,7 @@ export default function DepositPage() {
 
   const status = useQuery(api.membership.status);
   const deposits = useQuery(api.deposit.getUserDeposits);
+  const depositWallet = useQuery(api.deposit.getDepositWalletBalance);
   
   const startMpesaDeposit = useAction(api.payments.mpesa.startDeposit);
   const submitManual = useMutation(api.deposit.submitManualDeposit);
@@ -30,7 +31,7 @@ export default function DepositPage() {
   const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
 
-  if (!status || deposits === undefined) {
+  if (!status || deposits === undefined || depositWallet === undefined) {
     return <div className="flex min-h-screen items-center justify-center font-bold text-[#112a46]">Loading...</div>;
   }
 
@@ -138,6 +139,12 @@ export default function DepositPage() {
         <div className="mb-6 text-center">
           <h2 className="text-lg font-bold text-[#1abc9c]">Fund Your Wallet</h2>
           <p className="mt-1 text-sm font-semibold text-gray-500">Minimum deposit is 100 {status.currency ?? "KES"}</p>
+          
+          {/* DISPLAY DEPOSIT WALLET BALANCE */}
+          <div className="mt-4 inline-flex items-center gap-2 rounded-xl bg-emerald-50 px-4 py-2 border border-emerald-100 text-emerald-800 text-sm font-bold shadow-sm">
+            <span>💰 Deposit Balance:</span>
+            <span>{depositWallet.currency} {depositWallet.balance.toLocaleString()}</span>
+          </div>
         </div>
 
         {/* 1. KENYA: AUTOMATED M-PESA */}
